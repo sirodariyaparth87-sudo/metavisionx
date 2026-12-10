@@ -9,7 +9,6 @@ import exifread
 import json
 import os
 from datetime import datetime
-from geopy.geocoders import Nominatim # Location mate
 
 class MetaVisionX:
     def __init__(self, root):
@@ -183,37 +182,6 @@ class MetaVisionX:
             pass
         return exif_data
 
-    def get_gps_location(self, exif):
-        """EXIF ma thi GPS kadhine City ma convert kare"""
-        def to_decimal(values):
-            d, m, s = [float(x.num) / float(x.den) for x in values.values]
-            return d + (m / 60.0) + (s / 3600.0)
-
-        try:
-            if "GPS GPSLatitude" in exif and "GPS GPSLongitude" in exif:
-                lat = to_decimal(exif["GPS GPSLatitude"])
-                lon = to_decimal(exif["GPS GPSLongitude"])
-
-                # South ane West mate minus sign
-                if str(exif.get("GPS GPSLatitudeRef", "")) == "S":
-                    lat = -lat
-                if str(exif.get("GPS GPSLongitudeRef", "")) == "W":
-                    lon = -lon
-
-                # City Name mate geopy use karvu
-                geolocator = Nominatim(user_agent="meta_vision_x")
-                location = geolocator.reverse(f"{lat}, {lon}", exactly_one=True)
-                
-                if location:
-                    address = location.raw.get('address', {})
-                    city = address.get('city', address.get('town', address.get('village', 'Unknown')))
-                    state = address.get('state', 'Unknown')
-                    country = address.get('country', 'Unknown')
-                    return f"{city}, {state}, {country} (Lat: {lat:.4f}, Lon: {lon:.4f})"
-            return "No GPS Data (Location Off / Stripped)"
-        except Exception:
-            return "GPS Data Exists (Internet Required for City Name)"
-
     def format_value(self, value):
         if value is None or str(value).strip() == "":
             return "Not Found (EXIF stripped)"
@@ -252,9 +220,6 @@ class MetaVisionX:
             resolution = "Standard Web Resolution (No DPI Tag)"
 
         exif = self.get_exif_data()
-
-        # GPS Location kadho
-        gps_location = self.get_gps_location(exif)
 
         make = exif.get("Image Make", None)
         model = exif.get("Image Model", None)
@@ -317,6 +282,7 @@ class MetaVisionX:
         else:
             note = "✅ EXIF Data Successfully Extracted."
 
+        # GPS section kadhi nakhyu che (Tamari request mujab)
         self.metadata = {
             "Status": {
                 "EXIF Detection": note
@@ -335,10 +301,6 @@ class MetaVisionX:
                 "Resolution": resolution,
                 "Color Mode": color_mode,
                 "Photo Source / Device": model,
-            },
-            # **AAHIYA GPS LOCATION ADD KARYU CHE**
-            "Location Information": {
-                "GPS City / Area": gps_location,
             },
             "Camera Information": {
                 "Camera Manufacturer": make,
